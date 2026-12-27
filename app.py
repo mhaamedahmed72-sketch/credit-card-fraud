@@ -510,14 +510,15 @@ def make_threshold_figure(thresholds, precision_values, recall_values, f1_values
     figure.add_trace(go.Scatter(x=thresholds, y=f1_values, mode="lines", name="F1-score", line={"color": "#39c6b4", "width": 2}))
     figure.add_vline(x=DEFAULT_THRESHOLD, line={"dash": "dash", "color": "#f2c46d", "width": 2}, annotation_text="Default (0.50)", annotation_position="top left")
     figure.add_vline(x=selected_threshold, line={"dash": "dot", "color": "#ffffff", "width": 2}, annotation_text=f"Selected ({selected_threshold:.2f})", annotation_position="top right")
+    legend_settings = {**CHART_LAYOUT.get("legend", {}), "orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1}
     figure.update_layout(
-        **CHART_LAYOUT,
+        **{k: v for k, v in CHART_LAYOUT.items() if k != "legend"},
         height=360,
         xaxis_title="Fraud decision threshold",
         yaxis_title="Score",
         xaxis_range=[0, 1],
         yaxis_range=[0, 1],
-        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1},
+        legend=legend_settings,
     )
     return figure
 
