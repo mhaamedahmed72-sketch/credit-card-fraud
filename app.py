@@ -1244,7 +1244,7 @@ if dataset is None:
             st.session_state["holdout_predictions"] = hp
         st.sidebar.caption("Demo mode: using saved models. Upload a dataset to train your own.")
     else:
-        st.title("Credit card fraud risk", icon=":material/account_balance:")
+        st.title("Credit card fraud risk", icon="<rfl:parameter name="material/account_balance:")
         st.info("Add creditcard.csv beside app.py or upload a labeled CSV/ZIP from the sidebar to begin.")
         st.stop()
 else:
@@ -1263,6 +1263,12 @@ else:
         _, _, saved_features = validate_training_data(dataset)
         st.session_state["model_features"] = saved_features
         st.sidebar.caption(f"Loaded {len(saved_models)} saved model configuration(s).")
+
+# Always make pre-computed holdout predictions available when present
+if "holdout_predictions" not in st.session_state:
+    hp = load_holdout_predictions()
+    if hp:
+        st.session_state["holdout_predictions"] = hp
 
 page = st.sidebar.radio(
     "Workspace section",
