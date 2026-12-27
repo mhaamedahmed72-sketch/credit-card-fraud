@@ -1244,7 +1244,7 @@ if dataset is None:
             st.session_state["holdout_predictions"] = hp
         st.sidebar.caption("Demo mode: using saved models. Upload a dataset to train your own.")
     else:
-        st.title("Credit card fraud risk", icon="<rfl:parameter name="material/account_balance:")
+        st.title("Credit card fraud risk", icon=":material/account_balance:")
         st.info("Add creditcard.csv beside app.py or upload a labeled CSV/ZIP from the sidebar to begin.")
         st.stop()
 else:
