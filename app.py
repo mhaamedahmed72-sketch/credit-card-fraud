@@ -63,6 +63,10 @@ DEFAULT_THRESHOLD = 0.50
 FPR_CONSTRAINTS = (0.0001, 0.00025, 0.0005, 0.001)
 FPR_CONSTRAINT_LABELS = ("0.01%", "0.025%", "0.05%", "0.10%")
 
+GDRIVE_FILE_ID = "11wMWgDOCE2PL0-W0YfGFyx6UnMzdJMJX"
+APP_DATA_DIR = Path.home() / ".cache" / "credit_card_fraud"
+DRIVE_CSV_PATH = APP_DATA_DIR / "creditcard.csv"
+
 
 def _read_csv_bytes(content: bytes, filename: str) -> pd.DataFrame:
     if filename.lower().endswith(".zip"):
@@ -99,6 +103,50 @@ def find_local_dataset() -> Path | None:
     candidates = [root / "creditcard.csv", root / "creditcard (1).csv", root / "archive.zip"]
     candidates.extend(sorted(root.glob("creditcard*.csv")))
     return next((path for path in candidates if path.is_file()), None)
+
+
+def _validate_dataset_path(path: Path) -> bool:
+    try:
+        df = pd.read_csv(path, low_memory=False)
+    except Exception:
+        return False
+    if "Class" not in df.columns:
+        return False
+    if not {"Time", "Amount"}.issubset(df.columns):
+        return False
+    if not (280000 <= len(df) <= 290000):
+        return False
+    return True
+
+
+@st.cache_data(show_spinner="Downloading dataset from Google Drive…", ttl=86400)
+def download_drive_dataset() -> str | None:
+    APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if DRIVE_CSV_PATH.exists() and DRIVE_CSV_PATH.stat().st_size > 0:
+        if _validate_dataset_path(DRIVE_CSV_PATH):
+            return str(DRIVE_CSV_PATH)
+        try:
+            DRIVE_CSV_PATH.unlink()
+        except OSError:
+            pass
+    try:
+        import gdown
+        url = f"https://drive.google.com/uc?id={GDRIVE_FILE_ID}"
+        gdown.download(url, str(DRIVE_CSV_PATH), quiet=True)
+    except Exception as error:
+        st.warning(f"Could not download dataset from Google Drive: {error}")
+        return None
+    if not DRIVE_CSV_PATH.exists() or DRIVE_CSV_PATH.stat().st_size == 0:
+        st.warning("Google Drive download did not produce a file.")
+        return None
+    if not _validate_dataset_path(DRIVE_CSV_PATH):
+        st.warning("Downloaded file failed validation (expected ~284,807 rows and required columns).")
+        try:
+            DRIVE_CSV_PATH.unlink()
+        except OSError:
+            pass
+        return None
+    return str(DRIVE_CSV_PATH)
 
 
 def validate_training_data(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, list[str]]:
@@ -213,7 +261,7 @@ def load_saved_models(data) -> tuple[dict, dict]:
             metrics = dict(info.get("metrics", {}))
             if "confusion_matrix" in metrics:
                 metrics["confusion_matrix"] = np.asarray(metrics["confusion_matrix"], dtype=int)
-            metrics["classification_report"] = info.get("classification_report", {})
+            metrics["classification_report"] = metrics.get("classification_report", {})
             results[key] = metrics
         except (OSError, ValueError, Exception) as error:
             st.warning(f"Saved model '{key}' could not be loaded: {error}")
@@ -242,7 +290,7 @@ def load_demo_models() -> tuple[dict, dict, list[str]]:
             metrics = dict(info.get("metrics", {}))
             if "confusion_matrix" in metrics:
                 metrics["confusion_matrix"] = np.asarray(metrics["confusion_matrix"], dtype=int)
-            metrics["classification_report"] = info.get("classification_report", {})
+            metrics["classification_report"] = metrics.get("classification_report", {})
             results[key] = metrics
         except (OSError, ValueError, Exception):
             continue
@@ -1155,6 +1203,13 @@ def render_insights() -> None:
 st.sidebar.title("Credit operations")
 st.sidebar.caption("Fraud risk workspace")
 local_dataset = find_local_dataset()
+if local_dataset is None:
+    drive_path = download_drive_dataset()
+    if drive_path is not None:
+        local_dataset = Path(drive_path)
+        st.sidebar.caption("Source: Google Drive (creditcard.csv)")
+    else:
+        st.sidebar.caption("Google Drive dataset unavailable; demo mode will be used.")
 if local_dataset is not None:
     try:
         dataset = _load_local_csv(
